@@ -30,6 +30,7 @@ import time
 import lt_fetch
 import lt_page
 import lt_targets
+import quiet_days
 
 try:
     import changes as changes_mod
@@ -74,6 +75,13 @@ def resolve(pid):
     return None, None
 
 
+def _published_on(day):
+    """What the window search finds for one ISO date."""
+    y, m, d = day.split("-")
+    window = "%s/%s/%s" % (d, m, y)
+    return lt_targets.day(window, window)
+
+
 def run(date, out_root, limit=None, keep=None, run_id=None, policy=None, watch=None):
     """Fetch the window's procurements into homes and write the day's two files.
 
@@ -104,7 +112,9 @@ def run(date, out_root, limit=None, keep=None, run_id=None, policy=None, watch=N
     # publish at the weekend, so a flag that fired on an empty Saturday would cry wolf twice
     # every week until nobody read it — which is the failure this flag exists to prevent.
     published_today = datetime.date(*(int(p) for p in date.split("-"))).weekday() < 5
-    discovery_failed = published_today and not targets
+    # A public holiday is told from a broken crawl by asking the same search about an ordinary day.
+    public_holiday = published_today and not targets and quiet_days.rested([date], _published_on)
+    discovery_failed = published_today and not targets and not public_holiday
     if keep:
         targets = [t for t in targets if t["kind"] in keep]
     if limit:
@@ -219,6 +229,7 @@ def run(date, out_root, limit=None, keep=None, run_id=None, policy=None, watch=N
         "written_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "complete": complete,
         "discovery_failed": discovery_failed,
+        "public_holiday": public_holiday,
         "counts": dict(by_status, tenders=len(moves), gated=len(gated),
                            watched=watched_count),
         "gated": gated,
@@ -239,6 +250,7 @@ def run(date, out_root, limit=None, keep=None, run_id=None, policy=None, watch=N
         # Said outright rather than inferred from a zero, because a reader looking at
         # `targets: 0` cannot tell a broken crawl from a day nobody published on.
         "discovery_failed": discovery_failed,
+        "public_holiday": public_holiday,
         "coverage": {"targets": len(targets), "delivered": len(delivered),
                      "gated": len(gated), "failed": len(lost_window),
                      "watch_holes": len(lost_watch)},
