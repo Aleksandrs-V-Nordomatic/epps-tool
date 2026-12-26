@@ -237,6 +237,9 @@ error. So `day.json` carries `discovery_failed` and refuses to call itself compl
 alternative is a green run, a complete day, an empty morning, and nothing to tell it from a
 holiday.
 
+An empty public holiday is believed when the same search still finds the last ordinary working day
+before it (`quiet_days.py`); the day then carries `public_holiday` and is complete.
+
 **A hole in the watch is not the day arriving short.** The day is the window; a watched card is a
 standing question asked of it. A watched resource no view will serve is counted in
 `coverage.watch_holes` and named in `lost`, and it leaves `complete` alone — otherwise every
